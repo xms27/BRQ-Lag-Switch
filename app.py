@@ -57,23 +57,23 @@ class ScrollApp:
         self.root.title(APP_NAME)
         self.root.configure(bg=BG)
         self.root.resizable(False, False)
-        self.root.geometry("290x238")
+        self.root.geometry("270x205")
         self.stop_event = threading.Event()
         self.worker: threading.Thread | None = None
         self.running = False
 
-        tk.Label(root, text=APP_NAME, bg=BG, fg=TEXT,
-                 font=("Segoe UI", 14, "bold")).pack(pady=(12, 0))
-        tk.Label(root, text="تحكم بسرعة تمرير عجلة الماوس",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(pady=(1, 8))
+        tk.Label(root, text=APP_NAME, bg=BG, fg="#C4A4FF",
+                 font=("Segoe UI", 12, "bold")).pack(pady=(7, 0))
+        tk.Label(root, text="تحكم بتمرير الماوس",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(pady=(0, 5))
 
-        panel = tk.Frame(root, bg=PANEL, padx=12, pady=8)
-        panel.pack(fill="x", padx=12)
+        panel = tk.Frame(root, bg=PANEL, padx=8, pady=5)
+        panel.pack(fill="x", padx=8)
 
         row = tk.Frame(panel, bg=PANEL)
         row.pack(fill="x")
-        tk.Label(row, text="الفاصل بين الخطوات (ثانية)", bg=PANEL, fg=TEXT,
-                 font=("Segoe UI", 9)).pack(side="left")
+        tk.Label(row, text="الفاصل (ثانية)", bg=PANEL, fg=TEXT,
+                 font=("Segoe UI", 8)).pack(side="left")
         self.interval_text = tk.StringVar(value="0.01")
         tk.Entry(row, textvariable=self.interval_text, width=12,
                  justify="center", bg="#332B42", fg=TEXT,
@@ -81,15 +81,15 @@ class ScrollApp:
 
         duration_row = tk.Frame(panel, bg=PANEL)
         duration_row.pack(fill="x")
-        tk.Label(duration_row, text="المدة (ثانية، 0 = مستمر)", bg=PANEL,
-                 fg=TEXT, font=("Segoe UI", 9)).pack(side="left")
+        tk.Label(duration_row, text="المدة (0 = مستمر)", bg=PANEL,
+                 fg=TEXT, font=("Segoe UI", 8)).pack(side="left")
         self.duration_text = tk.StringVar(value="10")
         tk.Entry(duration_row, textvariable=self.duration_text, width=5,
                  justify="center", bg="#332B42", fg=TEXT,
                  insertbackground=TEXT, relief="flat").pack(side="right")
 
         buttons = tk.Frame(root, bg=BG)
-        buttons.pack(fill="x", padx=12, pady=(9, 4))
+        buttons.pack(fill="x", padx=8, pady=(6, 2))
         self.start_button = tk.Button(buttons, text="بدء", command=self.start,
                                       bg=PURPLE, activebackground=PURPLE_DARK,
                                       fg="white", activeforeground="white",
@@ -105,7 +105,7 @@ class ScrollApp:
 
         self.status = tk.StringVar(value="جاهز")
         tk.Label(root, textvariable=self.status, bg=BG, fg=MUTED,
-                 font=("Segoe UI", 8)).pack(pady=(0, 6))
+                 font=("Segoe UI", 8)).pack(pady=(0, 2))
         self.root.protocol("WM_DELETE_WINDOW", self.close)
 
     def start(self) -> None:
