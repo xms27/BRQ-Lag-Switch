@@ -72,19 +72,12 @@ class ScrollApp:
 
         row = tk.Frame(panel, bg=PANEL)
         row.pack(fill="x")
-        tk.Label(row, text="السرعة (خطوة/ثانية)", bg=PANEL, fg=TEXT,
+        tk.Label(row, text="الفاصل بين الخطوات (ثانية)", bg=PANEL, fg=TEXT,
                  font=("Segoe UI", 9)).pack(side="left")
-        self.speed_text = tk.StringVar(value="20")
-        speed_entry = tk.Entry(row, textvariable=self.speed_text, width=5,
-                               justify="center", bg="#332B42", fg=TEXT,
-                               insertbackground=TEXT, relief="flat")
-        speed_entry.pack(side="right")
-        self.speed = tk.Scale(panel, from_=1, to=100, orient="horizontal",
-                              showvalue=False, resolution=1, bg=PANEL,
-                              fg=TEXT, troughcolor="#45375D", highlightthickness=0,
-                              activebackground=PURPLE, command=self._sync_speed)
-        self.speed.set(20)
-        self.speed.pack(fill="x", pady=(1, 5))
+        self.interval_text = tk.StringVar(value="0.01")
+        tk.Entry(row, textvariable=self.interval_text, width=12,
+                 justify="center", bg="#332B42", fg=TEXT,
+                 insertbackground=TEXT, relief="flat").pack(side="right")
 
         duration_row = tk.Frame(panel, bg=PANEL)
         duration_row.pack(fill="x")
@@ -115,18 +108,15 @@ class ScrollApp:
                  font=("Segoe UI", 8)).pack(pady=(0, 6))
         self.root.protocol("WM_DELETE_WINDOW", self.close)
 
-    def _sync_speed(self, value: str) -> None:
-        self.speed_text.set(str(int(float(value))))
-
     def start(self) -> None:
         if platform.system() != "Windows":
             messagebox.showerror(APP_NAME, "هذا البرنامج مخصص لنظام Windows.")
             return
         try:
-            rate = int(self.speed_text.get())
+            interval = float(self.interval_text.get())
             duration = float(self.duration_text.get())
-            if not 1 <= rate <= 100:
-                raise ValueError("السرعة يجب أن تكون بين 1 و100 خطوة في الثانية.")
+            if interval <= 0:
+                raise ValueError("الفاصل يجب أن يكون أكبر من صفر ثانية؛ يمكنك إدخال قيم أقل من 0.001.")
             if duration < 0:
                 raise ValueError("المدة لا يمكن أن تكون سالبة.")
         except ValueError as exc:
@@ -140,12 +130,11 @@ class ScrollApp:
         self.stop_button.configure(state="normal")
         self.status.set("يتم التمرير للأعلى…")
         self.worker = threading.Thread(target=self._scroll_loop,
-                                       args=(rate, duration), daemon=True)
+                                       args=(interval, duration), daemon=True)
         self.worker.start()
 
-    def _scroll_loop(self, rate: int, duration: float) -> None:
+    def _scroll_loop(self, interval: float, duration: float) -> None:
         deadline = time.monotonic() + duration if duration else None
-        interval = 1.0 / rate
         next_tick = time.monotonic()
         try:
             while not self.stop_event.is_set():
