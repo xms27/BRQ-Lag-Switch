@@ -6,6 +6,7 @@ import platform
 import threading
 import time
 import tkinter as tk
+from decimal import Decimal, InvalidOperation
 from tkinter import messagebox
 
 APP_NAME = "BRQ Lag Switch"
@@ -57,7 +58,7 @@ class ScrollApp:
         self.root.title(APP_NAME)
         self.root.configure(bg=BG)
         self.root.resizable(False, False)
-        self.root.geometry("270x205")
+        self.root.geometry("270x220")
         self.stop_event = threading.Event()
         self.worker: threading.Thread | None = None
         self.running = False
@@ -72,10 +73,10 @@ class ScrollApp:
 
         row = tk.Frame(panel, bg=PANEL)
         row.pack(fill="x")
-        tk.Label(row, text="الفاصل (ثانية)", bg=PANEL, fg=TEXT,
+        tk.Label(row, text="السرعة (تمرير/ثانية)", bg=PANEL, fg=TEXT,
                  font=("Segoe UI", 8)).pack(side="left")
-        self.interval_text = tk.StringVar(value="0.01")
-        tk.Entry(row, textvariable=self.interval_text, width=12,
+        self.rate_text = tk.StringVar(value="20")
+        tk.Entry(row, textvariable=self.rate_text, width=10,
                  justify="center", bg="#332B42", fg=TEXT,
                  insertbackground=TEXT, relief="flat").pack(side="right")
 
@@ -106,6 +107,11 @@ class ScrollApp:
         self.status = tk.StringVar(value="جاهز")
         tk.Label(root, textvariable=self.status, bg=BG, fg=MUTED,
                  font=("Segoe UI", 8)).pack(pady=(0, 2))
+        self.total_scrolls = 0
+        self.counter_text = tk.StringVar(value="إجمالي التمريرات: 0")
+        tk.Label(root, textvariable=self.counter_text, bg=BG, fg="#C4A4FF",
+                 font=("Segoe UI", 8, "bold")).pack(pady=(0, 2))
+        self.root.after(100, self._refresh_counter)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
 
     def start(self) -> None:
@@ -113,22 +119,25 @@ class ScrollApp:
             messagebox.showerror(APP_NAME, "هذا البرنامج مخصص لنظام Windows.")
             return
         try:
-            interval = float(self.interval_text.get())
+            rate = Decimal(self.rate_text.get().strip())
             duration = float(self.duration_text.get())
-            if interval <= 0:
-                raise ValueError("الفاصل يجب أن يكون أكبر من صفر ثانية؛ يمكنك إدخال قيم أقل من 0.001.")
+            if not rate.is_finite() or rate <= 0:
+                raise ValueError("أدخل عدداً موجباً لمرات التمرير في الثانية.")
             if duration < 0:
                 raise ValueError("المدة لا يمكن أن تكون سالبة.")
-        except ValueError as exc:
+        except (ValueError, InvalidOperation) as exc:
             messagebox.showerror("قيمة غير صحيحة", str(exc) or "أدخل أرقاماً صحيحة.")
             return
         if self.running:
             return
         self.stop_event.clear()
         self.running = True
+        self.total_scrolls = 0
+        self.counter_text.set("إجمالي التمريرات: 0")
         self.start_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
         self.status.set("يتم التمرير للأعلى…")
+        interval = float(Decimal(1) / rate)
         self.worker = threading.Thread(target=self._scroll_loop,
                                        args=(interval, duration), daemon=True)
         self.worker.start()
@@ -142,6 +151,7 @@ class ScrollApp:
                 if deadline is not None and now >= deadline:
                     break
                 send_wheel_up()
+                self.total_scrolls += 1
                 next_tick += interval
                 wait = max(0.0, next_tick - time.monotonic())
                 if deadline is not None:
@@ -158,6 +168,14 @@ class ScrollApp:
         self.start_button.configure(state="normal")
         self.stop_button.configure(state="disabled")
         self.status.set(status)
+        self.counter_text.set(f"إجمالي التمريرات: {self.total_scrolls}")
+
+    def _refresh_counter(self) -> None:
+        if not self.root.winfo_exists():
+            return
+        if self.running:
+            self.counter_text.set(f"إجمالي التمريرات: {self.total_scrolls}")
+        self.root.after(100, self._refresh_counter)
 
     def stop(self) -> None:
         self.stop_event.set()
