@@ -18,6 +18,8 @@ from pathlib import Path
 from tkinter import messagebox
 
 APP_NAME = "BRQ Lag Switch"
+APP_VERSION = "0.1.5"
+HTTP_USER_AGENT = f"BRQ-Lag-Switch/{APP_VERSION} (Windows activation client)"
 DISCORD_INVITE_URL = "https://discord.gg/qnaywAEx8"
 DEFAULT_LICENSE_API_URL = "https://brqscroll-kmvugruo.manus.space"
 PURPLE = "#6C3FC5"
@@ -123,7 +125,8 @@ def activate_license(root: tk.Tk) -> bool:
         payload = json.dumps({"token": token.strip(), "install_id": get_install_id()}).encode("utf-8")
         request = urllib.request.Request(
             endpoint + "/v1/activate", data=payload,
-            headers={"Content-Type": "application/json", "Accept": "application/json"}, method="POST"
+            headers={"Content-Type": "application/json", "Accept": "application/json",
+                     "User-Agent": HTTP_USER_AGENT}, method="POST"
         )
         try:
             with urllib.request.urlopen(request, timeout=12) as response:
