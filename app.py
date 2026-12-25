@@ -19,7 +19,7 @@ from pathlib import Path
 from tkinter import messagebox
 
 APP_NAME = "BRQ Lag Switch"
-APP_VERSION = "0.1.9"
+APP_VERSION = "0.1.10"
 HTTP_USER_AGENT = f"BRQ-Lag-Switch/{APP_VERSION} (Windows activation client)"
 DISCORD_INVITE_URL = "https://discord.gg/qnaywAEx8"
 DEFAULT_LICENSE_API_URL = "https://brqscroll-kmvugruo.manus.space"
@@ -206,72 +206,87 @@ class ScrollApp:
         self.root.title(APP_NAME)
         self.root.configure(bg=BG)
         self.root.resizable(False, False)
-        self.root.geometry("340x370")
+        self.root.geometry("760x660")
         self.stop_event = threading.Event()
         self.worker: threading.Thread | None = None
         self.running = False
         self.closing = False
         self.counter_lock = threading.Lock()
 
-        tk.Label(root, text=APP_NAME, bg=BG, fg="#C4A4FF",
-                 font=("Segoe UI", 15, "bold")).pack(pady=(12, 0))
-        tk.Label(root, text="For Brainrot & Steal a Brainrot maps 😍",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(pady=(1, 10))
+        header = tk.Frame(root, bg=BG)
+        header.pack(fill="x", pady=(15, 8))
+        tk.Label(header, text="BRQ", bg=BG, fg="#C4A4FF",
+                 font=("Segoe UI", 31, "bold")).pack()
+        tk.Label(header, text="T O O L S", bg=BG, fg=MUTED,
+                 font=("Segoe UI", 9, "bold")).pack(pady=(0, 8))
+        tk.Label(header, text=APP_NAME, bg=BG, fg=TEXT,
+                 font=("Segoe UI", 20, "bold")).pack()
+        tk.Label(header, text="For Brainrot & Steal a Brainrot maps",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 10)).pack(pady=(2, 0))
 
-        panel = tk.Frame(root, bg=PANEL, padx=12, pady=10,
-                         highlightthickness=1, highlightbackground="#382B4E")
-        panel.pack(fill="x", padx=12)
+        panel = tk.Frame(root, bg="#171024", padx=22, pady=14,
+                         highlightthickness=1, highlightbackground="#39205B")
+        panel.pack(fill="x", padx=35, pady=(0, 8))
 
-        row = tk.Frame(panel, bg=PANEL)
-        row.pack(fill="x", pady=(0, 7))
-        tk.Label(row, text="Rate (scrolls/sec)", bg=PANEL, fg=TEXT,
-                 font=("Segoe UI", 9)).pack(side="left")
+        settings = tk.Frame(panel, bg="#171024")
+        settings.pack(fill="x", pady=(0, 8))
+        row = tk.Frame(settings, bg="#171024")
+        row.pack(fill="x", pady=6)
+        tk.Label(row, text="Rate (scrolls/sec)", bg="#171024", fg=TEXT,
+                 font=("Segoe UI", 11, "bold")).pack(side="left")
         self.rate_text = tk.StringVar(value="20")
-        tk.Entry(row, textvariable=self.rate_text, width=9,
-                 justify="center", bg="#332B42", fg=TEXT,
-                 insertbackground=TEXT, relief="flat", font=("Segoe UI", 10),
-                 highlightthickness=1, highlightbackground=PURPLE_DARK,
-                 highlightcolor=PURPLE_NEON).pack(side="right", ipady=5)
+        tk.Entry(row, textvariable=self.rate_text, width=12,
+                 justify="center", bg="#100A1D", fg=TEXT,
+                 insertbackground=TEXT, relief="flat", font=("Segoe UI", 12, "bold"),
+                 highlightthickness=1, highlightbackground="#39205B",
+                 highlightcolor=PURPLE_NEON).pack(side="right", ipady=8)
 
-        duration_row = tk.Frame(panel, bg=PANEL)
-        duration_row.pack(fill="x")
-        tk.Label(duration_row, text="Duration (0 = unlimited)", bg=PANEL,
-                 fg=TEXT, font=("Segoe UI", 9)).pack(side="left")
+        duration_row = tk.Frame(settings, bg="#171024")
+        duration_row.pack(fill="x", pady=6)
+        tk.Label(duration_row, text="Duration (0 = unlimited)", bg="#171024",
+                 fg=TEXT, font=("Segoe UI", 11, "bold")).pack(side="left")
         self.duration_text = tk.StringVar(value="10")
-        tk.Entry(duration_row, textvariable=self.duration_text, width=9,
-                 justify="center", bg="#332B42", fg=TEXT,
-                 insertbackground=TEXT, relief="flat", font=("Segoe UI", 10),
-                 highlightthickness=1, highlightbackground=PURPLE_DARK,
-                 highlightcolor=PURPLE_NEON).pack(side="right", ipady=5)
+        tk.Entry(duration_row, textvariable=self.duration_text, width=12,
+                 justify="center", bg="#100A1D", fg=TEXT,
+                 insertbackground=TEXT, relief="flat", font=("Segoe UI", 12, "bold"),
+                 highlightthickness=1, highlightbackground="#39205B",
+                 highlightcolor=PURPLE_NEON).pack(side="right", ipady=8)
 
-        self.start_button = tk.Button(root, text="▶   Start", command=self.start,
-                                      bg=PURPLE_NEON, activebackground="#A52BFF",
-                                      fg="white", activeforeground="white",
-                                      relief="flat", font=("Segoe UI", 11, "bold"),
-                                      pady=8, cursor="hand2")
-        self.start_button.pack(fill="x", padx=12, pady=(12, 6))
-        self.stop_button = tk.Button(root, text="■   Stop", command=self.stop,
-                                     bg=BG, activebackground="#2B2038",
-                                     fg=TEXT, activeforeground=TEXT,
-                                     relief="flat", font=("Segoe UI", 10, "bold"),
-                                     pady=7, state="disabled", cursor="hand2",
-                                     highlightthickness=1, highlightbackground=PURPLE,
-                                     highlightcolor=PURPLE_NEON)
-        self.stop_button.pack(fill="x", padx=12, pady=(0, 8))
+        self.start_button = tk.Button(
+            panel, text="▶   START", command=self.start,
+            bg="#7800FF", activebackground="#A855F7", fg="white",
+            activeforeground="white", relief="flat", bd=0,
+            font=("Segoe UI", 13, "bold"), height=2, cursor="hand2",
+            highlightthickness=1, highlightbackground="#A855F7",
+            highlightcolor="#A855F7")
+        self.start_button.pack(fill="x", pady=5)
+        self.stop_button = tk.Button(
+            panel, text="■   STOP", command=self.stop,
+            bg="#241A35", activebackground="#49305F", fg=TEXT,
+            activeforeground="white", relief="flat", bd=0,
+            font=("Segoe UI", 13, "bold"), height=2, state="disabled",
+            cursor="hand2", highlightthickness=1,
+            highlightbackground="#7800FF", highlightcolor="#A855F7")
+        self.stop_button.pack(fill="x", pady=5)
 
-        self.status = tk.StringVar(value="●  Ready")
-        tk.Label(root, textvariable=self.status, bg=BG, fg=MUTED,
-                 font=("Segoe UI", 9, "bold")).pack(pady=(2, 3))
+        self.status = tk.StringVar(value="●  READY")
+        tk.Label(panel, textvariable=self.status, bg="#171024", fg="#A855F7",
+                 font=("Segoe UI", 12, "bold")).pack(pady=(6, 3))
         self.total_scrolls = 0
-        self.counter_text = tk.StringVar(value="Total scrolls: 0")
-        tk.Label(root, textvariable=self.counter_text, bg=BG, fg="#C4A4FF",
-                 font=("Segoe UI", 9, "bold")).pack(pady=(0, 5))
+        self.counter_text = tk.StringVar(value="Total Scrolls: 0")
+        tk.Label(panel, textvariable=self.counter_text, bg="#171024", fg=MUTED,
+                 font=("Segoe UI", 11, "bold")).pack(pady=(0, 4))
         tk.Button(root, text="Join BRQ Discord",
                   command=lambda: webbrowser.open(DISCORD_INVITE_URL),
-                  bg="#332B42", activebackground=PURPLE_DARK, fg=TEXT,
+                  bg="#100A1D", activebackground="#171024", fg=TEXT,
                   activeforeground="white", relief="flat",
-                  font=("Segoe UI", 9, "bold"), padx=10, pady=6).pack(
-                      fill="x", padx=12, pady=(0, 10))
+                  font=("Segoe UI", 11, "bold"), padx=10, pady=6,
+                  highlightthickness=1, highlightbackground=PURPLE,
+                  highlightcolor=PURPLE_NEON).pack(
+                      fill="x", padx=35, pady=(0, 8))
+        tk.Label(root,
+                 text="⚡ BRQ  •  Powerful Tools, Unlimited Possibilities.",
+                 bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(side="bottom", pady=8)
         self.root.after(100, self._refresh_counter)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
 
