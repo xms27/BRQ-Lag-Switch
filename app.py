@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import math
 import os
 import platform
 import sys
@@ -18,12 +19,13 @@ from pathlib import Path
 from tkinter import messagebox
 
 APP_NAME = "BRQ Lag Switch"
-APP_VERSION = "0.1.8"
+APP_VERSION = "0.1.9"
 HTTP_USER_AGENT = f"BRQ-Lag-Switch/{APP_VERSION} (Windows activation client)"
 DISCORD_INVITE_URL = "https://discord.gg/qnaywAEx8"
 DEFAULT_LICENSE_API_URL = "https://brqscroll-kmvugruo.manus.space"
 PURPLE = "#6C3FC5"
 PURPLE_DARK = "#4B278F"
+PURPLE_NEON = "#9200FF"
 BG = "#171421"
 PANEL = "#211C2D"
 TEXT = "#F4F0FC"
@@ -70,6 +72,20 @@ def get_license_api_url() -> str:
 def normalize_activation_token(token: str) -> str:
     """Normalize activation input without changing its actual credential."""
     return "".join(char for char in token.upper() if char != "-" and not char.isspace())
+
+
+def parse_run_settings(rate_text: str, duration_text: str) -> tuple[Decimal, float]:
+    """Parse ordinary text inputs; no numeric spinner or hidden step controls."""
+    rate = Decimal(rate_text.strip())
+    duration_value = Decimal(duration_text.strip())
+    if not rate.is_finite() or rate <= 0:
+        raise ValueError("Enter a positive scroll rate per second.")
+    if not duration_value.is_finite() or duration_value < 0:
+        raise ValueError("Duration must be zero or a positive number of seconds.")
+    duration = float(duration_value)
+    if not math.isfinite(duration):
+        raise ValueError("Duration value is too large.")
+    return rate, duration
 
 
 def ask_for_token(parent: tk.Tk) -> str | None:
@@ -190,83 +206,85 @@ class ScrollApp:
         self.root.title(APP_NAME)
         self.root.configure(bg=BG)
         self.root.resizable(False, False)
-        self.root.geometry("300x258")
+        self.root.geometry("340x370")
         self.stop_event = threading.Event()
         self.worker: threading.Thread | None = None
         self.running = False
+        self.closing = False
+        self.counter_lock = threading.Lock()
 
         tk.Label(root, text=APP_NAME, bg=BG, fg="#C4A4FF",
-                 font=("Segoe UI", 12, "bold")).pack(pady=(7, 0))
+                 font=("Segoe UI", 15, "bold")).pack(pady=(12, 0))
         tk.Label(root, text="For Brainrot & Steal a Brainrot maps 😍",
-                 bg=BG, fg=MUTED, font=("Segoe UI", 8)).pack(pady=(0, 5))
+                 bg=BG, fg=MUTED, font=("Segoe UI", 9)).pack(pady=(1, 10))
 
-        panel = tk.Frame(root, bg=PANEL, padx=8, pady=5)
-        panel.pack(fill="x", padx=8)
+        panel = tk.Frame(root, bg=PANEL, padx=12, pady=10,
+                         highlightthickness=1, highlightbackground="#382B4E")
+        panel.pack(fill="x", padx=12)
 
         row = tk.Frame(panel, bg=PANEL)
-        row.pack(fill="x")
+        row.pack(fill="x", pady=(0, 7))
         tk.Label(row, text="Rate (scrolls/sec)", bg=PANEL, fg=TEXT,
-                 font=("Segoe UI", 8)).pack(side="left")
+                 font=("Segoe UI", 9)).pack(side="left")
         self.rate_text = tk.StringVar(value="20")
-        tk.Entry(row, textvariable=self.rate_text, width=10,
+        tk.Entry(row, textvariable=self.rate_text, width=9,
                  justify="center", bg="#332B42", fg=TEXT,
-                 insertbackground=TEXT, relief="flat").pack(side="right")
+                 insertbackground=TEXT, relief="flat", font=("Segoe UI", 10),
+                 highlightthickness=1, highlightbackground=PURPLE_DARK,
+                 highlightcolor=PURPLE_NEON).pack(side="right", ipady=5)
 
         duration_row = tk.Frame(panel, bg=PANEL)
         duration_row.pack(fill="x")
         tk.Label(duration_row, text="Duration (0 = unlimited)", bg=PANEL,
-                 fg=TEXT, font=("Segoe UI", 8)).pack(side="left")
+                 fg=TEXT, font=("Segoe UI", 9)).pack(side="left")
         self.duration_text = tk.StringVar(value="10")
-        tk.Entry(duration_row, textvariable=self.duration_text, width=5,
+        tk.Entry(duration_row, textvariable=self.duration_text, width=9,
                  justify="center", bg="#332B42", fg=TEXT,
-                 insertbackground=TEXT, relief="flat").pack(side="right")
+                 insertbackground=TEXT, relief="flat", font=("Segoe UI", 10),
+                 highlightthickness=1, highlightbackground=PURPLE_DARK,
+                 highlightcolor=PURPLE_NEON).pack(side="right", ipady=5)
 
-        buttons = tk.Frame(root, bg=BG)
-        buttons.pack(fill="x", padx=8, pady=(6, 2))
-        self.start_button = tk.Button(buttons, text="Start", command=self.start,
-                                      bg=PURPLE, activebackground=PURPLE_DARK,
+        self.start_button = tk.Button(root, text="▶   Start", command=self.start,
+                                      bg=PURPLE_NEON, activebackground="#A52BFF",
                                       fg="white", activeforeground="white",
-                                      relief="flat", font=("Segoe UI", 10, "bold"),
-                                      padx=14, pady=4)
-        self.start_button.pack(side="right", expand=True, fill="x", padx=(4, 0))
-        self.stop_button = tk.Button(buttons, text="Stop", command=self.stop,
-                                     bg="#3A3345", activebackground="#514761",
+                                      relief="flat", font=("Segoe UI", 11, "bold"),
+                                      pady=8, cursor="hand2")
+        self.start_button.pack(fill="x", padx=12, pady=(12, 6))
+        self.stop_button = tk.Button(root, text="■   Stop", command=self.stop,
+                                     bg=BG, activebackground="#2B2038",
                                      fg=TEXT, activeforeground=TEXT,
-                                     relief="flat", font=("Segoe UI", 10),
-                                     padx=14, pady=4, state="disabled")
-        self.stop_button.pack(side="left", expand=True, fill="x", padx=(0, 4))
+                                     relief="flat", font=("Segoe UI", 10, "bold"),
+                                     pady=7, state="disabled", cursor="hand2",
+                                     highlightthickness=1, highlightbackground=PURPLE,
+                                     highlightcolor=PURPLE_NEON)
+        self.stop_button.pack(fill="x", padx=12, pady=(0, 8))
 
-        self.status = tk.StringVar(value="Ready")
+        self.status = tk.StringVar(value="●  Ready")
         tk.Label(root, textvariable=self.status, bg=BG, fg=MUTED,
-                 font=("Segoe UI", 8)).pack(pady=(0, 2))
+                 font=("Segoe UI", 9, "bold")).pack(pady=(2, 3))
         self.total_scrolls = 0
         self.counter_text = tk.StringVar(value="Total scrolls: 0")
         tk.Label(root, textvariable=self.counter_text, bg=BG, fg="#C4A4FF",
-                 font=("Segoe UI", 8, "bold")).pack(pady=(0, 2))
+                 font=("Segoe UI", 9, "bold")).pack(pady=(0, 5))
         tk.Button(root, text="Join BRQ Discord",
                   command=lambda: webbrowser.open(DISCORD_INVITE_URL),
                   bg="#332B42", activebackground=PURPLE_DARK, fg=TEXT,
                   activeforeground="white", relief="flat",
-                  font=("Segoe UI", 8, "bold"), padx=10, pady=4).pack(
-                      fill="x", padx=8, pady=(1, 7))
+                  font=("Segoe UI", 9, "bold"), padx=10, pady=6).pack(
+                      fill="x", padx=12, pady=(0, 10))
         self.root.after(100, self._refresh_counter)
         self.root.protocol("WM_DELETE_WINDOW", self.close)
 
     def start(self) -> None:
+        if self.running or (self.worker is not None and self.worker.is_alive()):
+            return
         if platform.system() != "Windows":
             messagebox.showerror(APP_NAME, "This app is for Windows only.")
             return
         try:
-            rate = Decimal(self.rate_text.get().strip())
-            duration = float(self.duration_text.get())
-            if not rate.is_finite() or rate <= 0:
-                raise ValueError("Enter a positive scroll rate per second.")
-            if duration < 0:
-                raise ValueError("Duration cannot be negative.")
+            rate, duration = parse_run_settings(self.rate_text.get(), self.duration_text.get())
         except (ValueError, InvalidOperation) as exc:
             messagebox.showerror("Invalid value", str(exc) or "Enter valid numbers.")
-            return
-        if self.running:
             return
         self.stop_event.clear()
         self.running = True
@@ -274,7 +292,7 @@ class ScrollApp:
         self.counter_text.set("Total scrolls: 0")
         self.start_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
-        self.status.set("Scrolling up…")
+        self.status.set("●  Running")
         interval = float(Decimal(1) / rate)
         self.worker = threading.Thread(target=self._scroll_loop,
                                        args=(interval, duration), daemon=True)
@@ -289,7 +307,8 @@ class ScrollApp:
                 if deadline is not None and now >= deadline:
                     break
                 send_wheel_up()
-                self.total_scrolls += 1
+                with self.counter_lock:
+                    self.total_scrolls += 1
                 next_tick += interval
                 wait = max(0.0, next_tick - time.monotonic())
                 if deadline is not None:
@@ -305,20 +324,27 @@ class ScrollApp:
         self.running = False
         self.start_button.configure(state="normal")
         self.stop_button.configure(state="disabled")
-        self.status.set(status)
-        self.counter_text.set(f"Total scrolls: {self.total_scrolls}")
+        self.status.set(f"●  {status}")
+        with self.counter_lock:
+            total = self.total_scrolls
+        self.counter_text.set(f"Total scrolls: {total}")
 
     def _refresh_counter(self) -> None:
-        if not self.root.winfo_exists():
+        if self.closing or not self.root.winfo_exists():
             return
         if self.running:
-            self.counter_text.set(f"Total scrolls: {self.total_scrolls}")
+            with self.counter_lock:
+                total = self.total_scrolls
+            self.counter_text.set(f"Total scrolls: {total}")
         self.root.after(100, self._refresh_counter)
 
     def stop(self) -> None:
-        self.stop_event.set()
+        if self.running:
+            self.status.set("●  Stopping…")
+            self.stop_event.set()
 
     def close(self) -> None:
+        self.closing = True
         self.stop_event.set()
         self.root.destroy()
 
